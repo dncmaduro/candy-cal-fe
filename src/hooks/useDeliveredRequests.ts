@@ -65,6 +65,27 @@ export const useDeliveredRequests = () => {
     })
   }
 
+  const exportDeliveredRequestsXlsx = async (
+    req: SearchDeliveredRequestsRequest
+  ) => {
+    const query = toQueryString({
+      startDate: req.startDate,
+      endDate: req.endDate,
+      channelId: req.channelId
+    })
+
+    return callApi<never, Blob>({
+      path: `/v1/deliveredrequests/export/xlsx?${query}`,
+      method: "GET",
+      token: accessToken,
+      headers: {
+        Accept:
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      },
+      responseType: "blob"
+    })
+  }
+
   const getDeliveredRequest = async (req: GetDeliveredRequestRequest) => {
     return callApi<never, GetDeliveredRequestResponse>({
       path: `/v1/deliveredrequests/${req.requestId}`,
@@ -86,6 +107,7 @@ export const useDeliveredRequests = () => {
     createDeliveredRequestComment,
     acceptDeliveredRequest,
     searchDeliveredRequests,
+    exportDeliveredRequestsXlsx,
     getDeliveredRequest,
     undoAcceptRequest
   }

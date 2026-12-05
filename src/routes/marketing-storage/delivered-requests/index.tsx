@@ -19,7 +19,13 @@ import {
 } from "@mantine/core"
 import { DatePickerInput } from "@mantine/dates"
 import { format } from "date-fns"
-import { IconArrowBackUp, IconCheck, IconEye, IconX } from "@tabler/icons-react"
+import {
+  IconArrowBackUp,
+  IconCheck,
+  IconEye,
+  IconFileSpreadsheet,
+  IconX
+} from "@tabler/icons-react"
 
 import { CToast } from "../../../components/common/CToast"
 import { modals } from "@mantine/modals"
@@ -78,9 +84,14 @@ export function DeliveredRequestsPage({
   const [startDate, setStartDate] = useState<Date | null>(null)
   const [endDate, setEndDate] = useState<Date | null>(null)
   const [channelId, setChannelId] = useState<string | null>(null)
+  const [isExporting, setIsExporting] = useState(false)
 
-  const { searchDeliveredRequests, acceptDeliveredRequest, undoAcceptRequest } =
-    useDeliveredRequests()
+  const {
+    searchDeliveredRequests,
+    exportDeliveredRequestsXlsx,
+    acceptDeliveredRequest,
+    undoAcceptRequest
+  } = useDeliveredRequests()
   const { searchLivestreamChannels } = useLivestreamChannels()
 
   // Fetch channels for filter
@@ -305,7 +316,9 @@ export function DeliveredRequestsPage({
                 Xem
               </Button>
 
-              <Can permissions={["api.deliveredrequests.create-delivered-request"]}>
+              <Can
+                permissions={["api.deliveredrequests.create-delivered-request"]}
+              >
                 {!req.accepted ? (
                   <Button
                     size="xs"
@@ -403,10 +416,57 @@ export function DeliveredRequestsPage({
     </Group>
   )
 
+  const handleExport = async () => {
+    setIsExporting(true)
+
+    try {
+      const filters = {
+        startDate: startDate ? startOfDayISO(startDate) : undefined,
+        endDate: endDate ? endOfDayISO(endDate) : undefined,
+        channelId: channelId || undefined
+      }
+      const response = await exportDeliveredRequestsXlsx(filters)
+      const url = URL.createObjectURL(response.data)
+      const link = document.createElement("a")
+      const startLabel = startDate ? format(startDate, "yyyyMMdd") : "tat-ca"
+      const endLabel = endDate ? format(endDate, "yyyyMMdd") : "tat-ca"
+      link.href = url
+      link.download = `bao-cao-xuat-kho_${startLabel}_${endLabel}.xlsx`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+      CToast.success({ title: "Đã xuất báo cáo Excel thành công" })
+    } catch (error: unknown) {
+      CToast.error({
+        title: "Có lỗi xảy ra khi xuất báo cáo Excel",
+        subtitle:
+          error instanceof Error ? error.message : "Vui lòng thử lại sau"
+      })
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
   const extraActions = (
-    <Text c="dimmed" fz="sm">
-      Tổng: <b>{total}</b> yêu cầu
-    </Text>
+    <Group gap={12}>
+      <Text c="dimmed" fz="sm">
+        Tổng: <b>{total}</b> yêu cầu
+      </Text>
+      <Can permissions={["api.deliveredrequests.export-xlsx"]}>
+        <Button
+          size="sm"
+          radius="md"
+          variant="light"
+          color="teal"
+          leftSection={<IconFileSpreadsheet size={16} />}
+          loading={isExporting}
+          onClick={handleExport}
+        >
+          Xuất Excel
+        </Button>
+      </Can>
+    </Group>
   )
 
   return (
