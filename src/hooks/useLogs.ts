@@ -71,12 +71,16 @@ export const useLogs = () => {
     })
   }
 
-  const createStorageLog = async (req: CreateStorageLogRequest) => {
+  const createStorageLog = async (
+    req: CreateStorageLogRequest,
+    idempotencyKey: string
+  ) => {
     return callApi<CreateStorageLogRequest, CreateStorageLogResponse>({
       path: "/v1/storagelogs",
       method: "POST",
       data: req,
-      token: accessToken
+      token: accessToken,
+      headers: { "Idempotency-Key": idempotencyKey }
     })
   }
 

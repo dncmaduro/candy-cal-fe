@@ -13,7 +13,9 @@ import {
 import { Controller, useForm, useFieldArray } from "react-hook-form"
 import { DatePickerInput } from "@mantine/dates"
 import { IconCheck, IconPlus, IconTrash } from "@tabler/icons-react"
+import { useRef } from "react"
 import { useLogs } from "../../hooks/useLogs"
+import type { CreateStorageLogRequest } from "../../hooks/models"
 import {
   DELIVERED_TAG_OPTIONS,
   RECEIVED_TAG_OPTION,
@@ -32,6 +34,8 @@ interface Props {
 export const StorageLogModal = ({ itemsList, log, onSuccess }: Props) => {
   const isEdit = Boolean(log)
   const { createStorageLog, updateStorageLog } = useLogs()
+  const createIdempotencyKeyRef = useRef<string | null>(null)
+  const createSubmitLockRef = useRef(false)
 
   // Edit: lấy log.items, Create: tạo mảng với 1 item rỗng
   const defaultItems =
@@ -71,14 +75,22 @@ export const StorageLogModal = ({ itemsList, log, onSuccess }: Props) => {
   }))
 
   const { mutate: createLog, isPending: isCreating } = useMutation({
-    mutationFn: createStorageLog,
+    mutationFn: ({
+      data,
+      idempotencyKey
+    }: {
+      data: CreateStorageLogRequest
+      idempotencyKey: string
+    }) => createStorageLog(data, idempotencyKey),
     onSuccess: () => {
+      createSubmitLockRef.current = false
       onSuccess()
       CToast.success({
         title: "Tạo log kho thành công"
       })
     },
     onError: (error) => {
+      createSubmitLockRef.current = false
       CToast.error({
         title: "Lỗi khi tạo log kho",
         subtitle: error.message || "Vui lòng thử lại sau"
@@ -117,9 +129,19 @@ export const StorageLogModal = ({ itemsList, log, onSuccess }: Props) => {
 
     if (isEdit) {
       updateLog(submitData)
-    } else {
-      createLog(submitData)
+      return
     }
+
+    // Keep this lock synchronous so two submit events in the same tick cannot
+    // create two different requests before React updates isPending.
+    if (createSubmitLockRef.current) return
+    createSubmitLockRef.current = true
+
+    const idempotencyKey =
+      createIdempotencyKeyRef.current ?? globalThis.crypto.randomUUID()
+    createIdempotencyKeyRef.current = idempotencyKey
+
+    createLog({ data: submitData, idempotencyKey })
   }
 
   const onInvalid = (errors: any) => {
